@@ -231,6 +231,33 @@ class WebGuiTest(unittest.TestCase):
         self.assertEqual(inspect_file(out_path).before_tags, [])
         self.assertEqual(hashlib.sha256(p1.read_bytes()).hexdigest(), orig_sha)
 
+    def test_duplicate_upload_names_match_zip_without_chaining(self) -> None:
+        ids = []
+        for _ in range(3):
+            item = json.loads(
+                self._req(
+                    "POST",
+                    f"/api/upload?filename={urllib.parse.quote('img.png')}",
+                    body=_make_tagged_png(),
+                    headers={"Content-Type": "application/octet-stream"},
+                ).read().decode("utf-8")
+            )["item"]
+            ids.append(item["id"])
+
+        job = json.loads(
+            self._req(
+                "POST",
+                "/api/clean",
+                body=json.dumps({"item_ids": ids, "jobs": 1}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            ).read().decode("utf-8")
+        )
+        done = self._wait_job(job["job_id"])
+        disk_names = sorted(Path(f["report"]["output_path"]).name for f in done["files"])
+        self.assertEqual(disk_names, ["img_cleaned.png", "img_cleaned_1.png", "img_cleaned_2.png"])
+        with zipfile.ZipFile(io.BytesIO(self._req("GET", done["zip_url"]).read())) as zf:
+            self.assertEqual(sorted(zf.namelist()), disk_names)
+
 
 if __name__ == "__main__":
     unittest.main()

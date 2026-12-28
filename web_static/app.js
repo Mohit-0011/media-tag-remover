@@ -30,14 +30,19 @@
     let last = 0;
 
     function tick(now) {
-      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+      let rem = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
       const omega = (2 * Math.PI) / response;
       const k = omega * omega;
       const c = 2 * damping * omega;
-      const acc = k * (target - pos) - c * vel;
-      vel += acc * dt;
-      pos += vel * dt;
+      // Substep at <=1/120s so explicit Euler never diverges after dropped frames.
+      while (rem > 0) {
+        const step = Math.min(rem, 1 / 120);
+        const acc = k * (target - pos) - c * vel;
+        vel += acc * step;
+        pos += vel * step;
+        rem -= step;
+      }
       onUpdate(pos);
       if (Math.abs(target - pos) < 0.0015 && Math.abs(vel) < 0.01) {
         pos = target;
@@ -104,9 +109,12 @@
         scrimEl.classList.add("hidden");
         drawerEl.classList.remove("is-open");
         drawerEl.setAttribute("aria-hidden", "true");
+        drawerEl.inert = true;
       }
     },
   });
+
+  drawerEl.inert = true;
 
   function setDrawerOpen(open, { velocity = 0, bounce = false } = {}) {
     state.drawerOpen = open;
@@ -115,6 +123,7 @@
       scrimEl.classList.remove("hidden");
       drawerEl.classList.add("is-open");
       drawerEl.setAttribute("aria-hidden", "false");
+      drawerEl.inert = false;
     }
     drawerSpring.to(open ? 0 : 1, {
       initialVelocity: velocity,
@@ -388,36 +397,17 @@
     previewCard.appendChild(stage);
     full.appendChild(previewCard);
 
-    const tabs = el("div", { class: "tag-tabs" }, [
-      el("button", {
-        type: "button",
-        class: `tag-tab${state.tagTab === "before" ? " active" : ""}`,
-        text: `Before (${(it.before_tags || []).length})`,
-        onclick: () => { state.tagTab = "before"; renderQueue(); },
-      }),
-      el("button", {
-        type: "button",
-        class: `tag-tab${state.tagTab === "removed" ? " active" : ""}`,
-        text: `Removed (${(it.removed_tags || []).length})`,
-        onclick: () => { state.tagTab = "removed"; renderQueue(); },
-      }),
-      el("button", {
-        type: "button",
-        class: `tag-tab${state.tagTab === "remaining" ? " active" : ""}`,
-        text: `Remaining (${(it.remaining_tags || []).length})`,
-        onclick: () => { state.tagTab = "remaining"; renderQueue(); },
-      }),
-    ]);
-    full.appendChild(tabs);
-
-    const rows =
-      state.tagTab === "removed" ? (it.removed_tags || [])
-        : state.tagTab === "remaining" ? (it.remaining_tags || [])
-        : (it.before_tags || []);
     const tbody = el("tbody");
-    if (!rows.length) {
-      tbody.appendChild(el("tr", {}, [el("td", { colspan: 4, class: "muted", text: "No tags." })]));
-    } else {
+    function fillTagTable() {
+      tbody.textContent = "";
+      const rows =
+        state.tagTab === "removed" ? (it.removed_tags || [])
+          : state.tagTab === "remaining" ? (it.remaining_tags || [])
+          : (it.before_tags || []);
+      if (!rows.length) {
+        tbody.appendChild(el("tr", {}, [el("td", { colspan: 4, class: "muted", text: "No tags." })]));
+        return;
+      }
       for (const t of rows) {
         tbody.appendChild(
           el("tr", {}, [
@@ -429,6 +419,28 @@
         );
       }
     }
+
+    const tabBtns = [];
+    const tabs = el("div", { class: "tag-tabs" }, [
+      ["before", `Before (${(it.before_tags || []).length})`],
+      ["removed", `Removed (${(it.removed_tags || []).length})`],
+      ["remaining", `Remaining (${(it.remaining_tags || []).length})`],
+    ].map(([key, label]) => {
+      const btn = el("button", {
+        type: "button",
+        class: `tag-tab${state.tagTab === key ? " active" : ""}`,
+        text: label,
+        onclick: () => {
+          state.tagTab = key;
+          tabBtns.forEach((entry) => entry.btn.classList.toggle("active", entry.key === key));
+          fillTagTable();
+        },
+      });
+      tabBtns.push({ key, btn });
+      return btn;
+    }));
+    full.appendChild(tabs);
+    fillTagTable();
     full.appendChild(
       el("div", { class: "tag-table-wrap" }, [
         el("table", { class: "tag-table" }, [
@@ -473,6 +485,7 @@
       });
 
       const subParts = [el("span", { text: it.detected_format.toUpperCase() })];
+      if (it.source === "local") subParts.push(makeBadge("Local", "encoder"));
       if (it.status === "cleaned" || it.status === "already_clean") {
         subParts.push(makeBadge(it.status.replace("_", " "), it.status));
         subParts.push(el("span", { text: `${it.before_count} -> ${it.remaining_removable_count}` }));
@@ -512,6 +525,9 @@
               if (state.selectedId === it.id) {
                 state.selectedId = null;
                 state.fullDetailsOpen = false;
+              }
+              if (state.items.size === 0 && !(state.activeJob && (state.activeJob.status === "running" || state.activeJob.status === "queued"))) {
+                resetIdleDock();
               }
               renderQueue();
             } catch (err) {
@@ -762,6 +778,13 @@
   $("btnToggleFilters").addEventListener("click", () => $("queueFilters").classList.toggle("hidden"));
   $("btnSelectAll").addEventListener("click", () => { allItems().forEach((it) => state.checked.add(it.id)); renderQueue(); });
   $("btnSelectNone").addEventListener("click", () => { state.checked.clear(); renderQueue(); });
+  function resetIdleDock() {
+    state.activeJob = null;
+    clearTimeout(state.pollTimer);
+    $("jobPanel").classList.add("hidden");
+    $("dockIdle").classList.remove("hidden");
+  }
+
   $("btnClear").addEventListener("click", async () => {
     try {
       await api("/api/items/clear", { method: "POST" });
@@ -770,10 +793,7 @@
       state.order = [];
       state.selectedId = null;
       state.fullDetailsOpen = false;
-      state.activeJob = null;
-      clearTimeout(state.pollTimer);
-      $("jobPanel").classList.add("hidden");
-      $("dockIdle").classList.remove("hidden");
+      resetIdleDock();
       renderQueue();
     } catch (err) {
       showToast(err.message);

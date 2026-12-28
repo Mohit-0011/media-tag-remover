@@ -282,10 +282,11 @@ class AppState:
             if job.source_mode == "upload":
                 assert job_out_dir is not None
                 job_out_dir.mkdir(parents=True, exist_ok=True)
-                dst = job_out_dir / cleaned_filename(_safe_filename(it.name))
+                base = job_out_dir / cleaned_filename(_safe_filename(it.name))
+                dst = base
                 counter = 1
                 while dst.resolve() in used_paths:
-                    dst = job_out_dir / f"{dst.stem}_{counter}{dst.suffix}"
+                    dst = base.with_name(f"{base.stem}_{counter}{base.suffix}")
                     counter += 1
                 used_paths.add(dst.resolve())
             else:
@@ -477,7 +478,8 @@ def _build_handler(state: AppState):
                     "Content-Disposition",
                     f'attachment; filename="{ascii_fallback}"; filename*=UTF-8\'\'{quoted}',
                 )
-            self.send_header("Cache-Control", "no-store")
+            cache_hdr = "private, max-age=60" if (sandbox_media and not download_name) else "no-store"
+            self.send_header("Cache-Control", cache_hdr)
             self.end_headers()
 
             if send_len == 0:

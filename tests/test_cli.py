@@ -73,6 +73,20 @@ class CliTest(unittest.TestCase):
         self.assertEqual(data2["total"], 1)
         self.assertFalse((self.root / "_cleaned" / "_cleaned").exists())
 
+    def test_cleaned_filename_skips_double_suffix_and_avoids_collision(self) -> None:
+        from _tag_remover.pipeline import cleaned_filename, resolve_output_path
+
+        self.assertEqual(cleaned_filename("photo.png"), "photo_cleaned.png")
+        self.assertEqual(cleaned_filename("photo_cleaned.png"), "photo_cleaned.png")
+        self.assertEqual(cleaned_filename("PHOTO_CLEANED.JPG"), "PHOTO_CLEANED.JPG")
+
+        out_dir = self.root / "out"
+        used: set[Path] = set()
+        d1 = resolve_output_path(self.root / "photo.png", self.root, out_dir, used)
+        d2 = resolve_output_path(self.root / "photo_cleaned.png", self.root, out_dir, used)
+        self.assertEqual(d1.name, "photo_cleaned.png")
+        self.assertEqual(d2.name, "photo_cleaned_1.png")
+
     def test_heic_without_exiftool_reports_needs_exiftool(self) -> None:
         fake_heic = self.root / "photo.heic"
         ftyp = struct.pack(">I4s", 20, b"ftyp") + b"heic\x00\x00\x00\x00heic"
