@@ -60,7 +60,7 @@ class CliTest(unittest.TestCase):
         report_path = Path(out_reports.name) / "rep.json"
         rc_clean = cli.main(["clean", str(self.root), "-r", "--report", str(report_path)])
         self.assertEqual(rc_clean, 0)
-        cleaned_file = self.root / "_cleaned" / "sub" / "img.png"
+        cleaned_file = self.root / "_cleaned" / "sub" / "img_cleaned.png"
         self.assertTrue(cleaned_file.exists())
 
         rc_check_clean = cli.main(["check", str(cleaned_file)])

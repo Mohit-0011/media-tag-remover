@@ -2,7 +2,7 @@
 
 Zero-dependency Python 3.15 CLI and local webpage GUI to inspect, losslessly strip, and verify removal of hidden metadata and AI provenance tags (EXIF, XMP, IPTC, C2PA/JUMBF, AI prompt chunks, GPS, timestamps, encoder strings, and optional H.264/HEVC SEI) from images and videos.
 
-Originals are never overwritten — cleaned copies are always written to a separate output folder (default `_cleaned/`).
+Originals are never overwritten — cleaned copies are always written to a separate output folder (default `_cleaned/`) with a `_cleaned` filename suffix (e.g. `photo.png` → `photo_cleaned.png`, `clip.mp4` → `clip_cleaned.mp4`).
 
 ## Requirements
 
@@ -25,29 +25,42 @@ Clone into a folder named `_tag_remover` so `python -m _tag_remover` resolves di
 git clone https://github.com/Mohit-0011/media-tag-remover.git _tag_remover
 ```
 
+## Features
+
+### Local Webpage GUI (`http://127.0.0.1:8765/`)
+
+- **Minimal calm default view:** clean drag-and-drop canvas, slim batch queue, and one floating bottom action dock (`Clean N` → live progress bar, `Cancel`, `Download ZIP`, `Report`)
+- **Fluid draggable `Settings` drawer:** frosted translucent right-side sheet (`backdrop-filter`) with Pointer Events 1:1 drag-to-dismiss, rubber-banding, momentum projection, interruptible JS spring solver, and `prefers-reduced-motion` support
+- **Separate inline file details:** clicking any file expands a minimal summary directly beneath it (thumbnail for images, status, size before→after, tag/AI/removed counts, warnings, `Download`) with a **`Full details ▼`** dropdown for Original/Cleaned preview and the Before/Removed/Remaining tag table
+- **Individual & batch downloads:** one-click `Download` button on every cleaned row (both upload and local-folder modes), plus `Download ZIP` for upload batches — all files carry the `_cleaned` suffix
+- **Batch upload & local folder mode:** drag/drop files or folders (chunked binary upload up to 2 GiB), or scan any local directory directly without uploading (parallelized inspection + 1–4 cleaning workers)
+- **Security & speed:** loopback-only `Host` check, per-session CSRF token, `Content-Security-Policy: sandbox` + `nosniff` on previews, atomic temp-file writes, cached locked ZIPs, and single-pass video probing (`ffprobe`/`trace_headers` reuse)
+
+### CLI
+
+- **Zero-reencode lossless stripping** for images and videos (`-c copy -fflags +bitexact`)
+- **AI-only mode (`--ai-only`)** removing C2PA/JUMBF, prompt chunks, and AI provenance markers while keeping non-AI tags
+- **Color profile & orientation preserved by default** (`--strip-color-profile` to strip ICC/HDR chunks too)
+- **SEI bitstream detection & opt-in removal** (`--strip-sei` for H.264/HEVC `user_data_unregistered` payloads)
+- **Clean verification** via `check` subcommand (exit `0` clean, `1` removable tags remain, `2` error)
+- **`_cleaned` output suffix** on all cleaned filenames (skips double-suffixing when input already ends in `_cleaned`)
+
 ## Usage
 
-### Local Webpage GUI
+### Launch GUI
 
 ```powershell
 python -m _tag_remover gui
 # Or double-click _tag_remover\start_gui.bat
 ```
 
-Opens `http://127.0.0.1:8765/` with:
-- Drag-and-drop batch upload (files or folders) + fast local folder path mode
-- Live processing progress bar, cancel button, and parallel workers (`1`–`4`)
-- Original vs. Cleaned preview toggle (with HTTP `Range` streaming for video seeking)
-- Before / Removed / Remaining tag inspector with category badges and search/filters
-- Single-file download, ZIP download (upload mode), and JSON report export
-
-### CLI
+### CLI Commands
 
 ```powershell
 # Inspect single file or recursive directory
 python -m _tag_remover inspect "path\to\media" -r
 
-# Clean copy to default _cleaned\ subfolder (originals untouched)
+# Clean copies to default _cleaned\ subfolder (originals untouched, *_cleaned.* names)
 python -m _tag_remover clean "path\to\media" -r --jobs 3
 
 # Remove only AI/C2PA provenance tags and save JSON report outside scanned dir
