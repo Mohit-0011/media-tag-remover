@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tag Remover — Browser Demo &amp; Guide</title>
+  <meta name="description" content="Inspect and losslessly remove hidden EXIF, XMP, AI prompts, and C2PA tags right in your browser. Zero uploads. Open source.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo-dot" aria-hidden="true"></span>
+      <span class="brand-name">Tag Remover</span>
+      <span class="demo-badge">Browser Demo</span>
+      <span class="status-pill hidden" id="miniStats">0 files</span>
+    </div>
+    <div class="topbar-actions">
+      <a class="link-pill" href="#guide">How to Use</a>
+      <a class="link-pill" href="https://github.com/Mohit-0011/media-tag-remover" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" class="pill-btn" id="btnToggleMode" aria-expanded="false" aria-controls="drawerSheet">Settings</button>
+    </div>
+  </header>
+
+  <main class="canvas">
+    <!-- Minimal calm drop canvas -->
+    <section class="hero" id="dropzone" tabindex="0">
+      <div class="hero-icon" aria-hidden="true">&#8593;</div>
+      <h1 class="hero-title" id="heroTitle">Drop images to strip hidden tags</h1>
+      <p class="hero-sub">Runs 100% inside your browser. Files never leave your device. Videos inspect container boxes here (use local app to clean).</p>
+      <div class="hero-actions">
+        <button type="button" class="btn btn-primary" id="btnPickFiles">Select Files</button>
+        <button type="button" class="btn btn-ghost-glass" id="btnTrySample">Try Sample AI Image</button>
+        <a class="btn btn-ghost" href="#guide">Read Guide</a>
+      </div>
+      <input type="file" id="fileInput" accept="image/*,video/*,.svg,.tif,.tiff,.heic,.heif,.avif" multiple hidden>
+    </section>
+
+    <!-- Slim batch list -->
+    <section class="queue-wrap hidden" id="queueSection">
+      <div class="queue-top">
+        <span class="muted" id="queueHeading">Queue</span>
+        <div class="queue-top-actions">
+          <button type="button" class="link-btn" id="btnToggleFilters">Filter</button>
+          <button type="button" class="link-btn" id="btnSelectAll">All</button>
+          <button type="button" class="link-btn" id="btnSelectNone">None</button>
+          <button type="button" class="link-btn danger-link" id="btnClear">Clear</button>
+        </div>
+      </div>
+      <div class="queue-filters hidden" id="queueFilters">
+        <div class="filters" id="filterPills">
+          <button type="button" class="chip active" data-filter="all">All</button>
+          <button type="button" class="chip" data-filter="ai">AI / C2PA</button>
+          <button type="button" class="chip" data-filter="image">Images</button>
+          <button type="button" class="chip" data-filter="inspect_only">Inspect Only</button>
+        </div>
+        <input type="search" class="input input-sm" id="searchInput" placeholder="Search file or tag...">
+      </div>
+      <div class="queue-list" id="queueList"></div>
+    </section>
+
+    <div class="toast hidden" id="toast" role="alert"></div>
+
+    <!-- Full Viewer Explanation / Documentation -->
+    <article class="guide" id="guide">
+      <div class="guide-hero">
+        <h2>How to Use Tag Remover</h2>
+        <p class="muted">Every image you export from a camera or AI generator carries invisible metadata tags inside the file. This tool inspects them and strips them losslessly without re-encoding pixels.</p>
+      </div>
+
+      <div class="guide-steps">
+        <div class="step-card">
+          <span class="step-num">1</span>
+          <h3>Drop files or try the sample</h3>
+          <p>Drag one or more images onto the drop box above, click <strong>Select Files</strong>, or click <strong>Try Sample AI Image</strong> to load a built-in PNG containing fake AI prompt, C2PA, EXIF, and timestamp tags.</p>
+        </div>
+        <div class="step-card">
+          <span class="step-num">2</span>
+          <h3>Inspect tags inline</h3>
+          <p>Click any file row to open a minimal summary directly beneath it (thumbnail, size, tag count, AI/C2PA count, warnings). Click <strong>Full details &#9660;</strong> to expand the full tag table and Original/Cleaned preview toggle.</p>
+        </div>
+        <div class="step-card">
+          <span class="step-num">3</span>
+          <h3>Choose mode &amp; clean</h3>
+          <p>Open <strong>Settings</strong> (top right) to switch between <em>Remove all removable tags</em> and <em>AI / C2PA tags only</em>, or toggle ICC/HDR color-profile preservation. Then click <strong>Clean N</strong> in the floating dock.</p>
+        </div>
+        <div class="step-card">
+          <span class="step-num">4</span>
+          <h3>Download safely</h3>
+          <p>Grab a single file with the green <strong>Download</strong> button on its row, or use <strong>Download ZIP</strong> and <strong>Report</strong> in the bottom dock. Every output gets a <code>_cleaned</code> suffix (e.g. <code>photo_cleaned.png</code>). Originals are never touched.</p>
+        </div>
+      </div>
+
+      <section class="guide-section">
+        <h3>Supported Formats: Browser Demo vs. Full Local Tool</h3>
+        <div class="table-scroll">
+          <table class="info-table">
+            <thead>
+              <tr>
+                <th>Format</th>
+                <th>Browser Demo (GitHub Pages)</th>
+                <th>Local Python CLI / GUI</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>JPEG, PNG/APNG, WebP, GIF, classic TIFF, SVG, BMP</strong></td>
+                <td>Full inspect &amp; lossless clean in browser</td>
+                <td>Full inspect &amp; lossless clean</td>
+              </tr>
+              <tr>
+                <td><strong>MP4, MOV, M4V, 3GP</strong></td>
+                <td>Inspect container provenance boxes (<code>uuid</code>, <code>jumb</code>, <code>XMP_</code>)</td>
+                <td>Full lossless remux via <code>ffmpeg -c copy</code> + SEI detection/opt-in strip</td>
+              </tr>
+              <tr>
+                <td><strong>MKV, WebM, AVI, FLV, TS, WMV, OGV</strong></td>
+                <td>Detected (use local tool)</td>
+                <td>Full lossless remux via <code>ffmpeg -c copy</code></td>
+              </tr>
+              <tr>
+                <td><strong>HEIC, HEIF, AVIF, JXL, BigTIFF, RAW</strong></td>
+                <td>Inspect ISOBMFF boxes where supported</td>
+                <td>Full clean with optional <code>exiftool</code></td>
+              </tr>
+              <tr>
+                <td><strong>Huge local folders (300+ videos)</strong></td>
+                <td>Not available in browser sandbox</td>
+                <td>Direct <code>Local Path</code> batch scan + parallel workers</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="guide-section">
+        <h3>What Gets Removed vs. What Stays</h3>
+        <div class="two-col">
+          <div class="mini-card">
+            <h4>Removed by default</h4>
+            <ul>
+              <li><strong>C2PA / JUMBF:</strong> JPEG <code>APP11</code>, PNG <code>caBX</code>/<code>jUMb</code>, WebP <code>C2PA</code>/<code>JUMB</code></li>
+              <li><strong>AI generation prompts:</strong> PNG <code>tEXt</code>/<code>zTXt</code>/<code>iTXt</code> (<code>parameters</code>, <code>prompt</code>, <code>workflow</code>), XMP <code>DigitalSourceType</code></li>
+              <li><strong>Camera &amp; personal tags:</strong> EXIF, GPS coordinates, XMP, IPTC/Photoshop, timestamps (<code>tIME</code>), comments (<code>COM</code>), trailing bytes past EOF</li>
+            </ul>
+          </div>
+          <div class="mini-card">
+            <h4>Preserved by default (so media never breaks)</h4>
+            <ul>
+              <li><strong>Exact image pixels &amp; animation:</strong> zero re-encoding, keeps APNG (<code>acTL</code>/<code>fcTL</code>/<code>fdAT</code>) and GIF loops (<code>NETSCAPE2.0</code>)</li>
+              <li><strong>Color accuracy:</strong> ICC/HDR chunks (<code>ICC_PROFILE</code>, <code>iCCP</code>, <code>cICP</code>, <code>mDCV</code>, <code>cLLI</code>), JPEG <code>APP14</code> Adobe transform (turn off in Settings to strip ICC too)</li>
+              <li><strong>Not removable here:</strong> visible logos/badges or invisible pixel/audio forensic watermarks (e.g. SynthID)</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="guide-section">
+        <h3>Privacy</h3>
+        <p class="muted">This GitHub Pages demo has <strong>zero backend server and zero analytics</strong>. Every file is read into your browser's own memory with standard Web APIs (<code>ArrayBuffer</code>, <code>DecompressionStream</code>, <code>DOMParser</code>) and cleaned locally. Nothing is ever uploaded over the internet.</p>
+      </section>
+
+      <section class="guide-section">
+        <h3>Run Full Tool Locally (Videos + Batch Folders)</h3>
+        <p class="muted">Need lossless video stripping (MP4/MOV/MKV/WebM/AVI), H.264/HEVC SEI scanning, local folder paths, or optional ExifTool support? Clone the repo into a folder named <code>_tag_remover</code> (requires Python 3.10+ and <code>ffmpeg</code>/<code>ffprobe</code> on <code>PATH</code>; zero pip packages):</p>
+        <pre class="code-box"><code>git clone https://github.com/Mohit-0011/media-tag-remover.git _tag_remover
+
+# Launch local webpage GUI (http://127.0.0.1:8765/)
+python -m _tag_remover gui
+
+# Or use the CLI directly
+python -m _tag_remover inspect "path\to\media" -r
+python -m _tag_remover clean "path\to\media" -r --jobs 3
+python -m _tag_remover clean "path\to\media" --ai-only -o "path\to\out"
+python -m _tag_remover check "path\to\out" -r</code></pre>
+      </section>
+    </article>
+  </main>
+
+  <!-- Floating bottom action / processing dock -->
+  <footer class="dock hidden" id="actionDock">
+    <div class="dock-idle" id="dockIdle">
+      <span class="dock-meta" id="dockSummary">0 selected</span>
+      <button type="button" class="btn btn-accent" id="btnClean" disabled>Clean 0</button>
+    </div>
+    <div class="dock-job hidden" id="jobPanel">
+      <div class="dock-job-head">
+        <div class="job-title-wrap">
+          <span class="spinner hidden" id="jobSpinner" aria-hidden="true"></span>
+          <strong id="jobStatusText">Processing...</strong>
+          <span class="muted mono" id="jobPercent">0%</span>
+        </div>
+        <div class="dock-job-actions">
+          <span class="job-downloads" id="jobDownloads"></span>
+        </div>
+      </div>
+      <div class="track track-lg"><div class="track-fill" id="jobBarFill"></div></div>
+      <div class="dock-job-sub">
+        <span class="muted truncate" id="jobCurrentFile"></span>
+        <div class="job-chips" id="jobChips"></div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scrim + Draggable Settings-only sheet -->
+  <div class="scrim hidden" id="drawerScrim" aria-hidden="true"></div>
+  <aside class="drawer" id="drawerSheet" role="dialog" aria-modal="true" aria-label="Settings" aria-hidden="true" inert>
+    <div class="drawer-grab" id="drawerHandle" title="Drag right to close">
+      <span class="grab-bar" aria-hidden="true"></span>
+    </div>
+    <div class="drawer-head">
+      <strong class="drawer-title">Settings</strong>
+      <button type="button" class="icon-btn" id="btnCloseDrawer" aria-label="Close panel">&times;</button>
+    </div>
+
+    <div class="drawer-body">
+      <div class="sheet-pane">
+        <div class="settings-group">
+          <div class="group-label">Cleaning Options</div>
+          <label class="field">
+            <span>Removal Mode</span>
+            <select id="optMode" class="input">
+              <option value="all">Remove all removable tags</option>
+              <option value="ai">AI / C2PA tags only</option>
+            </select>
+          </label>
+          <label class="switch-row">
+            <span>Keep color profiles (ICC / HDR)</span>
+            <input type="checkbox" id="optKeepColor" checked>
+          </label>
+        </div>
+
+        <div class="settings-group">
+          <div class="group-label">Overview</div>
+          <div class="mini-grid">
+            <div class="mini-stat"><strong id="statFiles">0</strong><span>Files</span></div>
+            <div class="mini-stat"><strong id="statTags">0</strong><span>Tags</span></div>
+            <div class="mini-stat warn"><strong id="statAi">0</strong><span>AI / C2PA</span></div>
+            <div class="mini-stat ok"><strong id="statCleaned">0</strong><span>Cleaned</span></div>
+          </div>
+          <p class="muted small-note">Browser demo cleans JPG, PNG, WebP, GIF, classic TIFF, SVG, and BMP locally in memory. Use the local Python tool for video remuxing and ExifTool formats.</p>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
