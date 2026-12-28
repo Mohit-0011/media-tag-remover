@@ -128,8 +128,15 @@ def _target_removable(tags: list[TagEntry], options: CleanOptions) -> list[TagEn
     return out
 
 
+def cleaned_filename(filename: str) -> str:
+    """Append _cleaned suffix before extension unless already present."""
+    p = Path(filename)
+    stem = p.stem if p.stem.lower().endswith("_cleaned") else f"{p.stem}_cleaned"
+    return f"{stem}{p.suffix}"
+
+
 def resolve_output_path(src: Path, base_dir: Path, output_dir: Path | None, used: set[Path]) -> Path:
-    """Compute non-colliding output path while preserving relative structure."""
+    """Compute non-colliding output path with _cleaned suffix while preserving relative structure."""
     if output_dir is None:
         out_root = src.parent / "_cleaned" if src.parent == base_dir else base_dir / "_cleaned"
     else:
@@ -140,9 +147,9 @@ def resolve_output_path(src: Path, base_dir: Path, output_dir: Path | None, used
     except ValueError:
         rel = Path(src.name)
 
-    candidate = (out_root / rel).resolve()
+    candidate = (out_root / rel).with_name(cleaned_filename(rel.name)).resolve()
     if candidate == src.resolve():
-        candidate = candidate.with_name(f"{candidate.stem}_cleaned{candidate.suffix}")
+        candidate = candidate.with_name(f"{candidate.stem}_1{candidate.suffix}")
 
     if candidate not in used:
         used.add(candidate)

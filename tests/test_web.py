@@ -176,20 +176,22 @@ class WebGuiTest(unittest.TestCase):
         self.assertEqual(done["counts"].get("cleaned"), 2)
         self.assertIsNotNone(done["zip_url"])
 
-        # Single cleaned download has zero remaining tags
+        # Single cleaned download has _cleaned suffix and zero remaining tags
         dl_url = done["files"][0]["report"]["download_url"]
-        cleaned_png = self.root / "dl.png"
-        cleaned_png.write_bytes(self._req("GET", dl_url).read())
+        with self._req("GET", dl_url) as dl_resp:
+            self.assertIn("ai%20art_cleaned.png", dl_resp.headers.get("Content-Disposition", ""))
+            cleaned_png = self.root / "dl.png"
+            cleaned_png.write_bytes(dl_resp.read())
         self.assertEqual(inspect_file(cleaned_png).before_tags, [])
 
-        # ZIP contains both cleaned files (call twice to exercise cached zip reuse)
+        # ZIP contains both cleaned files with _cleaned suffix (call twice to exercise cached zip reuse)
         zip_bytes = self._req("GET", done["zip_url"]).read()
         zip_bytes_2 = self._req("GET", done["zip_url"]).read()
         self.assertEqual(zip_bytes, zip_bytes_2)
         with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
-            self.assertEqual(sorted(zf.namelist()), ["ai art.png", "shot.jpg"])
-            self.assertNotIn(b"caBX", zf.read("ai art.png"))
-            self.assertNotIn(b"jumbc2pa", zf.read("shot.jpg"))
+            self.assertEqual(sorted(zf.namelist()), ["ai art_cleaned.png", "shot_cleaned.jpg"])
+            self.assertNotIn(b"caBX", zf.read("ai art_cleaned.png"))
+            self.assertNotIn(b"jumbc2pa", zf.read("shot_cleaned.jpg"))
 
         # Clear purges staged uploads and outputs
         self._req("POST", "/api/items/clear", body=b"{}")
@@ -224,7 +226,7 @@ class WebGuiTest(unittest.TestCase):
         )
         done = self._wait_job(job["job_id"])
         self.assertEqual(done["status"], "done")
-        out_path = media_dir / "_cleaned" / "one.png"
+        out_path = media_dir / "_cleaned" / "one_cleaned.png"
         self.assertTrue(out_path.exists())
         self.assertEqual(inspect_file(out_path).before_tags, [])
         self.assertEqual(hashlib.sha256(p1.read_bytes()).hexdigest(), orig_sha)

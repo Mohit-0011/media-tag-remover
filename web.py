@@ -24,7 +24,7 @@ from typing import Any
 
 from .ai_signatures import is_ai_tag
 from .models import CleanOptions, FileReport
-from .pipeline import clean_file, inspect_file, resolve_output_path
+from .pipeline import clean_file, cleaned_filename, inspect_file, resolve_output_path
 from .scanner import VIDEO_FORMATS, discover_files
 
 STATIC_DIR = Path(__file__).parent / "web_static"
@@ -282,7 +282,7 @@ class AppState:
             if job.source_mode == "upload":
                 assert job_out_dir is not None
                 job_out_dir.mkdir(parents=True, exist_ok=True)
-                dst = job_out_dir / _safe_filename(it.name)
+                dst = job_out_dir / cleaned_filename(_safe_filename(it.name))
                 counter = 1
                 while dst.resolve() in used_paths:
                     dst = job_out_dir / f"{dst.stem}_{counter}{dst.suffix}"
@@ -562,7 +562,7 @@ def _build_handler(state: AppState):
                     return
                 self._send_file_with_range(
                     st.output_path,
-                    download_name=st.name if kind == "download" else None,
+                    download_name=cleaned_filename(st.name) if kind == "download" else None,
                     sandbox_media=True,
                 )
                 return
@@ -594,7 +594,7 @@ def _build_handler(state: AppState):
                             with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_STORED) as zf:
                                 seen: set[str] = set()
                                 for name, fpath in outputs:
-                                    arc = _safe_filename(name)
+                                    arc = cleaned_filename(_safe_filename(name))
                                     base_arc = arc
                                     idx = 1
                                     while arc in seen:

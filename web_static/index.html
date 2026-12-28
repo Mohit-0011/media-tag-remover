@@ -3,207 +3,178 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tag Remover — Image &amp; Video Metadata Cleaner</title>
+  <title>Tag Remover</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <div class="app">
-    <header class="topbar">
-      <div class="brand">
-        <div class="logo-mark" aria-hidden="true">TR</div>
-        <div>
-          <h1>Tag Remover</h1>
-          <p class="subtitle">Lossless image &amp; video metadata + AI/C2PA tag cleaner</p>
-        </div>
-      </div>
-      <div class="stats" id="globalStats">
-        <div class="stat"><span class="stat-val" id="statFiles">0</span><span class="stat-lbl">Files</span></div>
-        <div class="stat"><span class="stat-val" id="statTags">0</span><span class="stat-lbl">Tags</span></div>
-        <div class="stat stat-warn"><span class="stat-val" id="statAi">0</span><span class="stat-lbl">AI / C2PA</span></div>
-        <div class="stat stat-ok"><span class="stat-val" id="statCleaned">0</span><span class="stat-lbl">Cleaned</span></div>
-      </div>
-    </header>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo-dot" aria-hidden="true"></span>
+      <span class="brand-name">Tag Remover</span>
+      <span class="status-pill hidden" id="miniStats">0 files</span>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" class="pill-btn" id="btnToggleMode" aria-expanded="false" aria-controls="drawerSheet">
+        Settings
+      </button>
+    </div>
+  </header>
 
-    <section class="panel input-panel">
-      <div class="mode-tabs" role="tablist">
-        <button class="mode-tab active" data-mode="upload" role="tab" aria-selected="true">Upload Images &amp; Videos</button>
-        <button class="mode-tab" data-mode="local" role="tab" aria-selected="false">Local Folder Path (Fast Batch)</button>
+  <main class="canvas">
+    <!-- Minimal hero / drop zone -->
+    <section class="hero" id="dropzone" tabindex="0">
+      <div class="hero-icon" aria-hidden="true">&#8593;</div>
+      <h1 class="hero-title" id="heroTitle">Drop images or videos</h1>
+      <p class="hero-sub">Removes hidden EXIF, XMP, AI &amp; C2PA tags. Originals stay untouched.</p>
+      <div class="hero-actions">
+        <button type="button" class="btn btn-primary" id="btnPickFiles">Select Files</button>
+        <button type="button" class="btn btn-ghost-glass" id="btnPickFolder">Folder</button>
+        <button type="button" class="btn btn-ghost" id="btnOpenLocalPath">Local Path</button>
       </div>
-
-      <div class="mode-body" id="modeUpload">
-        <div class="dropzone" id="dropzone" tabindex="0">
-          <div class="drop-icon" aria-hidden="true">+</div>
-          <div class="drop-title">Drag &amp; drop images or videos here</div>
-          <div class="drop-sub">JPG, PNG, WebP, GIF, TIFF, SVG, BMP, MP4, MOV, MKV, WebM, AVI, 3GP (HEIC/AVIF/JXL with ExifTool)</div>
-          <div class="drop-actions">
-            <button type="button" class="btn btn-primary" id="btnPickFiles">Select Files</button>
-            <button type="button" class="btn btn-secondary" id="btnPickFolder">Select Folder</button>
-          </div>
-          <input type="file" id="fileInput" accept="image/*,video/*" multiple hidden>
-          <input type="file" id="folderInput" webkitdirectory multiple hidden>
+      <input type="file" id="fileInput" accept="image/*,video/*" multiple hidden>
+      <input type="file" id="folderInput" webkitdirectory multiple hidden>
+      <div class="upload-inline hidden" id="uploadProgress">
+        <div class="upload-row">
+          <span id="uploadLabel">Uploading...</span>
+          <span class="mono muted" id="uploadCount">0 / 0</span>
         </div>
-        <div class="upload-progress hidden" id="uploadProgress">
-          <div class="progress-head">
-            <span id="uploadLabel">Uploading...</span>
-            <span id="uploadCount">0 / 0</span>
-          </div>
-          <div class="bar"><div class="bar-fill" id="uploadBarFill"></div></div>
-        </div>
-      </div>
-
-      <div class="mode-body hidden" id="modeLocal">
-        <div class="local-grid">
-          <label class="field">
-            <span>File or Folder Path</span>
-            <input type="text" id="localPath" placeholder="e.g. C:\path\to\media">
-          </label>
-          <label class="field">
-            <span>Output Folder (optional, default: _cleaned)</span>
-            <input type="text" id="localOutputDir" placeholder="Leave blank to write into _cleaned subfolder">
-          </label>
-        </div>
-        <div class="local-actions">
-          <label class="toggle"><input type="checkbox" id="optRecursive" checked> <span>Scan subfolders recursively</span></label>
-          <button type="button" class="btn btn-primary" id="btnScanLocal">Scan Path</button>
-        </div>
+        <div class="track"><div class="track-fill" id="uploadBarFill"></div></div>
       </div>
     </section>
 
-    <section class="panel options-panel">
-      <div class="options-row">
-        <label class="field field-compact">
-          <span>Removal Mode</span>
-          <select id="optMode">
-            <option value="all">Remove all removable tags</option>
-            <option value="ai">AI / C2PA tags only</option>
-          </select>
-        </label>
-        <label class="toggle" title="Preserve ICC/HDR color profiles so colors never shift">
-          <input type="checkbox" id="optKeepColor" checked>
-          <span>Keep color profiles (ICC/HDR)</span>
-        </label>
-        <label class="toggle" title="Strip H.264/HEVC SEI payloads; check HDR10/closed captions first">
-          <input type="checkbox" id="optStripSei">
-          <span>Strip video SEI</span>
-        </label>
-        <label class="toggle">
-          <input type="checkbox" id="optDropSubs">
-          <span>Drop subtitles</span>
-        </label>
-        <label class="toggle">
-          <input type="checkbox" id="optFaststart">
-          <span>MP4 faststart</span>
-        </label>
-        <label class="field field-mini">
-          <span>Workers</span>
-          <select id="optJobs">
-            <option value="1">1</option>
-            <option value="2" selected>2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-          </select>
-        </label>
-      </div>
-      <div class="action-row">
-        <div class="action-left">
-          <button type="button" class="btn btn-ghost" id="btnSelectAll">Select All</button>
-          <button type="button" class="btn btn-ghost" id="btnSelectNone">Deselect</button>
-          <button type="button" class="btn btn-ghost btn-danger-text" id="btnClear">Clear List</button>
-        </div>
-        <button type="button" class="btn btn-accent" id="btnClean" disabled>Clean Selected (0)</button>
-      </div>
-    </section>
-
-    <section class="panel job-panel hidden" id="jobPanel">
-      <div class="progress-head">
-        <div class="job-title-wrap">
-          <span class="spinner hidden" id="jobSpinner" aria-hidden="true"></span>
-          <strong id="jobStatusText">Processing...</strong>
-          <span class="muted" id="jobCurrentFile"></span>
-        </div>
-        <div class="job-right">
-          <span class="job-pct" id="jobPercent">0%</span>
-          <button type="button" class="btn btn-danger btn-sm hidden" id="btnCancelJob">Cancel</button>
+    <!-- Slim batch list (hidden until media loaded) -->
+    <section class="queue-wrap hidden" id="queueSection">
+      <div class="queue-top">
+        <span class="muted" id="queueHeading">Queue</span>
+        <div class="queue-top-actions">
+          <button type="button" class="link-btn" id="btnToggleFilters">Filter</button>
+          <button type="button" class="link-btn" id="btnSelectAll">All</button>
+          <button type="button" class="link-btn" id="btnSelectNone">None</button>
+          <button type="button" class="link-btn danger-link" id="btnClear">Clear</button>
         </div>
       </div>
-      <div class="bar bar-lg"><div class="bar-fill" id="jobBarFill"></div></div>
-      <div class="job-footer">
-        <div class="job-chips" id="jobChips"></div>
-        <div class="job-downloads" id="jobDownloads"></div>
+      <div class="queue-filters hidden" id="queueFilters">
+        <div class="filters" id="filterPills">
+          <button type="button" class="chip active" data-filter="all">All</button>
+          <button type="button" class="chip" data-filter="ai">AI / C2PA</button>
+          <button type="button" class="chip" data-filter="image">Images</button>
+          <button type="button" class="chip" data-filter="video">Videos</button>
+          <button type="button" class="chip" data-filter="issues">Issues</button>
+        </div>
+        <input type="search" class="input input-sm" id="searchInput" placeholder="Search file or tag...">
       </div>
-      <div class="muted job-outdir hidden" id="jobOutDir"></div>
+      <div class="queue-list" id="queueList"></div>
     </section>
 
     <div class="toast hidden" id="toast" role="alert"></div>
+  </main>
 
-    <main class="workspace">
-      <section class="panel queue-panel">
-        <div class="queue-header">
-          <div class="filters" id="filterPills">
-            <button class="pill active" data-filter="all">All</button>
-            <button class="pill" data-filter="ai">AI / C2PA</button>
-            <button class="pill" data-filter="image">Images</button>
-            <button class="pill" data-filter="video">Videos</button>
-            <button class="pill" data-filter="issues">Issues</button>
-          </div>
-          <input type="search" class="search" id="searchInput" placeholder="Filter filename or tag...">
+  <!-- Floating bottom action / processing dock -->
+  <footer class="dock hidden" id="actionDock">
+    <div class="dock-idle" id="dockIdle">
+      <span class="dock-meta" id="dockSummary">0 selected</span>
+      <button type="button" class="btn btn-accent" id="btnClean" disabled>Clean 0</button>
+    </div>
+    <div class="dock-job hidden" id="jobPanel">
+      <div class="dock-job-head">
+        <div class="job-title-wrap">
+          <span class="spinner hidden" id="jobSpinner" aria-hidden="true"></span>
+          <strong id="jobStatusText">Processing...</strong>
+          <span class="muted mono" id="jobPercent">0%</span>
         </div>
-        <div class="queue-list" id="queueList">
-          <div class="empty-state">
-            <p>No media loaded yet.</p>
-            <p class="muted">Upload images/videos or scan a local folder path to inspect tags.</p>
-          </div>
+        <div class="dock-job-actions">
+          <span class="job-downloads" id="jobDownloads"></span>
+          <button type="button" class="btn btn-danger btn-sm hidden" id="btnCancelJob">Cancel</button>
         </div>
-      </section>
+      </div>
+      <div class="track track-lg"><div class="track-fill" id="jobBarFill"></div></div>
+      <div class="dock-job-sub">
+        <span class="muted truncate" id="jobCurrentFile"></span>
+        <div class="job-chips" id="jobChips"></div>
+      </div>
+      <div class="muted mono job-outdir hidden" id="jobOutDir"></div>
+    </div>
+  </footer>
 
-      <section class="panel inspector-panel" id="inspectorPanel">
-        <div class="empty-state" id="inspectorEmpty">
-          <p>Select a file to inspect its tags and preview.</p>
-          <p class="muted">Click any item in the batch list on the left.</p>
+  <!-- Scrim + Draggable Settings-only sheet -->
+  <div class="scrim hidden" id="drawerScrim" aria-hidden="true"></div>
+  <aside class="drawer" id="drawerSheet" role="dialog" aria-modal="true" aria-label="Settings" aria-hidden="true">
+    <div class="drawer-grab" id="drawerHandle" title="Drag right to close">
+      <span class="grab-bar" aria-hidden="true"></span>
+    </div>
+    <div class="drawer-head">
+      <strong class="drawer-title">Settings</strong>
+      <button type="button" class="icon-btn" id="btnCloseDrawer" aria-label="Close panel">&times;</button>
+    </div>
+
+    <div class="drawer-body">
+      <div class="sheet-pane" id="paneSettings">
+        <div class="settings-group">
+          <div class="group-label">Cleaning</div>
+          <label class="field">
+            <span>Removal Mode</span>
+            <select id="optMode" class="input">
+              <option value="all">Remove all removable tags</option>
+              <option value="ai">AI / C2PA tags only</option>
+            </select>
+          </label>
+          <label class="switch-row">
+            <span>Keep color profiles (ICC / HDR)</span>
+            <input type="checkbox" id="optKeepColor" checked>
+          </label>
+          <label class="switch-row">
+            <span>Strip video SEI payloads</span>
+            <input type="checkbox" id="optStripSei">
+          </label>
+          <label class="switch-row">
+            <span>Drop subtitle tracks</span>
+            <input type="checkbox" id="optDropSubs">
+          </label>
+          <label class="switch-row">
+            <span>MP4 faststart</span>
+            <input type="checkbox" id="optFaststart">
+          </label>
+          <label class="field">
+            <span>Parallel Workers</span>
+            <select id="optJobs" class="input">
+              <option value="1">1</option>
+              <option value="2" selected>2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+            </select>
+          </label>
         </div>
-        <div class="inspector-content hidden" id="inspectorContent">
-          <div class="insp-head">
-            <div class="insp-title-block">
-              <h2 id="inspName">file.mp4</h2>
-              <div class="insp-meta" id="inspMeta"></div>
-            </div>
-            <div class="insp-actions" id="inspActions"></div>
-          </div>
 
-          <div class="preview-card">
-            <div class="preview-toolbar hidden" id="previewToggleBar">
-              <button class="pill active" data-preview="before">Original</button>
-              <button class="pill" data-preview="after">Cleaned</button>
-            </div>
-            <div class="preview-stage" id="previewStage"></div>
-          </div>
-
-          <div class="warnings-box hidden" id="inspWarnings"></div>
-
-          <div class="tag-tabs">
-            <button class="tag-tab active" data-tab="before">Before (<span id="countBefore">0</span>)</button>
-            <button class="tag-tab" data-tab="removed">Removed (<span id="countRemoved">0</span>)</button>
-            <button class="tag-tab" data-tab="remaining">Remaining (<span id="countRemaining">0</span>)</button>
-          </div>
-
-          <div class="tag-table-wrap">
-            <table class="tag-table">
-              <thead>
-                <tr>
-                  <th>Category</th>
-                  <th>Location</th>
-                  <th>Key</th>
-                  <th>Value</th>
-                  <th>State</th>
-                </tr>
-              </thead>
-              <tbody id="tagTableBody"></tbody>
-            </table>
-          </div>
+        <div class="settings-group">
+          <div class="group-label">Local Folder Batch (No Upload)</div>
+          <label class="field">
+            <span>File or Folder Path</span>
+            <input type="text" class="input" id="localPath" placeholder="e.g. C:\path\to\media">
+          </label>
+          <label class="field">
+            <span>Output Folder (optional)</span>
+            <input type="text" class="input" id="localOutputDir" placeholder="Blank = _cleaned subfolder">
+          </label>
+          <label class="switch-row">
+            <span>Scan subfolders recursively</span>
+            <input type="checkbox" id="optRecursive" checked>
+          </label>
+          <button type="button" class="btn btn-primary full-w" id="btnScanLocal">Scan Path</button>
         </div>
-      </section>
-    </main>
-  </div>
+
+        <div class="settings-group">
+          <div class="group-label">Overview</div>
+          <div class="mini-grid">
+            <div class="mini-stat"><strong id="statFiles">0</strong><span>Files</span></div>
+            <div class="mini-stat"><strong id="statTags">0</strong><span>Tags</span></div>
+            <div class="mini-stat warn"><strong id="statAi">0</strong><span>AI / C2PA</span></div>
+            <div class="mini-stat ok"><strong id="statCleaned">0</strong><span>Cleaned</span></div>
+          </div>
+          <p class="muted small-note">Hidden metadata only. Does not strip visible logos or pixel/audio watermarks (e.g. SynthID).</p>
+        </div>
+      </div>
+    </div>
+  </aside>
 
   <script>window.__API_TOKEN__ = "__API_TOKEN_VALUE__";</script>
   <script src="/static/app.js"></script>
