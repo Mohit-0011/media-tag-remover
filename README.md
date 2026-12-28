@@ -1,69 +1,52 @@
-# media-tag-remover
+# Media Tag Remover
 
-Zero-dependency Python 3.15 CLI and local webpage GUI to inspect, losslessly strip, and verify removal of hidden metadata and AI provenance tags (EXIF, XMP, IPTC, C2PA/JUMBF, AI prompt chunks, GPS, timestamps, encoder strings, and optional H.264/HEVC SEI) from images and videos.
+Inspect image and video metadata before sharing files. The local app writes cleaned copies to a separate folder so you can compare the results with the originals.
 
-Originals are never overwritten — cleaned copies are always written to a separate output folder (default `_cleaned/`).
+[Try the browser demo](https://mohit-0011.github.io/media-tag-remover/) · [Local setup](#local-setup) · [Usage](#usage)
 
-## Requirements
+![Browser demo showing four tags on the built-in sample PNG, including two AI tags](https://github.com/user-attachments/assets/b9b07f9e-7977-4353-84fe-b38954a23db7)
 
-- Python 3.10+ (tested on Python 3.15.3) — no third-party pip packages required
-- `ffmpeg` and `ffprobe` on `PATH` for video containers
-- Optional: `exiftool` (`winget install OliverBetz.ExifTool`) for HEIC, HEIF, AVIF, JXL, BigTIFF, and RAW cleaning
+## Try it without installing anything
 
-## Supported Formats
+1. Choose **Try Sample AI Image** in the browser demo.
+2. Expand **Full details**. The sample has four tags, including two AI-related entries.
+3. Choose **Clean 1** and compare **Before**, **Removed** and **Remaining**. The browser demo inspects video containers. Use the local app to clean videos.
 
-- **Built-in lossless (no extra install):** JPEG, PNG/APNG, WebP (static & animated), GIF, classic TIFF, SVG, BMP, plus FFmpeg video containers (MP4, M4V, MOV, MKV, WebM, AVI, FLV, TS/MTS/M2TS, WMV, OGV, 3GP/3G2)
-- **Native inspect + optional ExifTool clean:** HEIC, HEIF, AVIF, JXL, BigTIFF, RAW/DNG/PSD
+## Local setup
 
-> Note: This tool removes hidden file/container metadata only. It does not remove visible watermarks/logos or invisible pixel/audio forensic watermarks (such as SynthID).
+Use Python 3.10 or later. The Python package uses the standard library. Install FFmpeg and make `ffmpeg` and `ffprobe` available on your PATH for video. Some additional image formats require ExifTool.
 
-## Setup
-
-Clone into a folder named `_tag_remover` so `python -m _tag_remover` resolves directly from its parent directory:
-
-```powershell
+```sh
 git clone https://github.com/Mohit-0011/media-tag-remover.git _tag_remover
+python -m _tag_remover gui
 ```
+
+Run the commands from the **parent directory** of `_tag_remover`. The folder name matters because Python imports it as a package. Open [the local interface](http://127.0.0.1:8765/) or use `python -m _tag_remover gui --port 8766` if the default port is busy.
 
 ## Usage
 
-### Local Webpage GUI
+Put a few test files in a folder called `media`. Inspect them, preview the changes and then write copies to `cleaned`.
 
-```powershell
-python -m _tag_remover gui
-# Or double-click _tag_remover\start_gui.bat
+```sh
+python -m _tag_remover inspect media -r
+python -m _tag_remover clean media -r --dry-run
+python -m _tag_remover clean media -r -o cleaned --report report.json
+python -m _tag_remover check cleaned -r
 ```
 
-Opens `http://127.0.0.1:8765/` with:
-- Drag-and-drop batch upload (files or folders) + fast local folder path mode
-- Live processing progress bar, cancel button, and parallel workers (`1`–`4`)
-- Original vs. Cleaned preview toggle (with HTTP `Range` streaming for video seeking)
-- Before / Removed / Remaining tag inspector with category badges and search/filters
-- Single-file download, ZIP download (upload mode), and JSON report export
+`check` returns `0` when no matching tags are found, `1` when removable tags remain and `2` on error. Review files before sharing. A clean report only covers metadata the selected checks recognize.
 
-### CLI
+| Format or task | Support |
+| --- | --- |
+| JPEG, PNG, WebP, GIF, classic TIFF, SVG and BMP | Built-in image handling |
+| HEIC, HEIF, AVIF, JXL, BigTIFF and RAW | Inspection with optional ExifTool cleaning |
+| Video containers such as MP4, MOV, MKV and WebM | FFmpeg and ffprobe |
+| Batch processing | `--jobs 3` for parallel workers and `--report` for JSON output |
 
-```powershell
-# Inspect single file or recursive directory
-python -m _tag_remover inspect "path\to\media" -r
-
-# Clean copy to default _cleaned\ subfolder (originals untouched)
-python -m _tag_remover clean "path\to\media" -r --jobs 3
-
-# Remove only AI/C2PA provenance tags and save JSON report outside scanned dir
-python -m _tag_remover clean "path\to\media" -o "path\to\clean_out" --ai-only --report "path\to\report.json"
-
-# Strip ICC color profiles and H.264/HEVC SEI payloads too (check HDR/captions first)
-python -m _tag_remover clean "video.mp4" --strip-color-profile --strip-sei
-
-# Check cleanliness (exit 0 = clean, 1 = removable tags found, 2 = error)
-python -m _tag_remover check "path\to\clean_out" -r
-```
+The tool works on file metadata. Visible watermarks and information embedded in pixels or audio can remain. Removing color profiles or video SEI data can affect color, HDR or captions.
 
 ## Tests
 
-From the parent folder containing `_tag_remover/`:
-
-```powershell
+```sh
 python -m unittest discover -s _tag_remover/tests -v
 ```
